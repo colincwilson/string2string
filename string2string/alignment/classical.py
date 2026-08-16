@@ -859,7 +859,7 @@ class SmithWaterman(NeedlemanWunsch):
         ret = ((aligned_str1, aligned_str2), )
 
         if return_indices:
-            ret += ((i, end_i), (j, end_j))
+            ret += (((i, end_i), (j, end_j)), )
 
         # Return the aligned substrings, optionally with range indices.
         return ret
