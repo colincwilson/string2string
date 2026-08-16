@@ -15,19 +15,22 @@ from typing import List, Union, Tuple, Optional
 import numpy as np
 from string2string.misc.basic_functions import cartesian_product
 
+
 # Parent class for all alignment algorithms
 class StringAlignment:
     """
         This class is the parent class for all alignment algorithms implemented in this module.
     """
+
     # Initialize the class.
-    def __init__(self,
+    def __init__(
+        self,
         match_weight: int = 1.,
         mismatch_weight: int = -1.,
         gap_weight: int = -1,
         gap_char: str = "-",
-        match_dict: dict = None,
-        ) -> None:
+        match_func=None,
+    ) -> None:
         r"""
         This function initializes the StringAlignment class.
 
@@ -36,30 +39,26 @@ class StringAlignment:
             mismatch_weight (int): The weight for a mismatch (default: -1).
             gap_weight (int): The weight for a gap (default: -1).
             gap_char (str): The character for a gap (default: "-").
-            match_dict (dict): The match dictionary (default: None).
+            match_func (function): Function that specifies match weights/costs
+            for symbol pairs (default: None).
 
         Returns:
             None
-
-        .. note::
-
-            The match_dict represents a dictionary of the match weights for each pair of characters. For example, if the match_dict is {"A": {"A": 1, "T": -1}, "T": {"A": -1, "T": 1}}, then the match weight for "A" and "A" is 1, the match weight for "A" and "T" is -1, the match weight for "T" and "A" is -1, and the match weight for "T" and "T" is 1.
-            The match_dict is particularly useful when we wish to align (or match) non-identical characters. For example, if we wish to align "A" and "T", we can set the match_dict to {"A": {"T": 1}}. This will ensure that the match weight for "A" and "T" is 1, and the match weight for "A" and "A" and "T" and "T" is 0.
         """
         # Set the weights.
         self.match_weight = match_weight
         self.mismatch_weight = mismatch_weight
         self.gap_weight = gap_weight
         self.gap_char = gap_char
-        self.match_dict = match_dict
+        self.match_func = match_func
 
-
-    def bool_match(self,
+    def bool_match(
+        self,
         c1: Union[str, List[str]],
         c2: Union[str, List[str]],
     ) -> bool:
         """
-        The function returns whether two characters match, according to the match dictionary (if it exists).
+        The function returns whether two characters match, according to the match function (if it exists).
 
         Arguments:
             c1 (str or list of str): The first character or string.
@@ -69,19 +68,17 @@ class StringAlignment:
             Whether the two characters match (True or False)
         """
 
-        # If there is no match dictionary, return whether the characters are the same.
-        if self.match_dict is None:
+        # If there is no match function, return whether the characters are the same.
+        if self.match_func is None:
             return c1 == c2
-        # Otherwise, return whether the characters match according to the match dictionary.
+        # Otherwise, return whether the characters match according to the match function.
         else:
-            if c1 in self.match_dict and c2 in self.match_dict[c1]:
-                return self.match_dict[c1][c2] >= 0
-            else:
-                return c1 == c2
-
+            match_weight = self.match_func(c1, c2)
+            return (match_weight >= 0)  # checkme
 
     # Get the match weight.
-    def get_match_weight(self, 
+    def get_match_weight(
+        self,
         c1: Union[str, List[str]],
         c2: Union[str, List[str]],
     ) -> float:
@@ -96,23 +93,20 @@ class StringAlignment:
             The match weight of the two characters or strings.
         """
 
-        # If there is no match dictionary, return the match weight if the characters are the same, and the mismatch weight otherwise.
-        if self.match_dict is None:
+        # If there is no match function, return the match weight if the two characters are the same, and the mismatch weight otherwise.
+        if self.match_func is None:
             if c1 == c2:
-                return self.match_weight
-            return self.mismatch_weight
-        # Otherwise, return the match weight according to the match dictionary.
-        else:
-            if c1 in self.match_dict and c2 in self.match_dict[c1]:
-                return self.match_dict[c1][c2]
+                ret = self.match_weight
             else:
-                if c1 == c2:
-                    return self.match_weight
-                return self.mismatch_weight
-
+                ret = self.mismatch_weight
+        # Otherwise, return the match weight according to the match function.
+        else:
+            ret = self.match_func(c1, c2)
+        return ret
 
     # Get the gap weight.
-    def get_gap_weight(self,
+    def get_gap_weight(
+        self,
         c: Union[str, List[str]],
     ) -> float:
         """
@@ -125,19 +119,17 @@ class StringAlignment:
             The gap weight of the character or string.
         """
 
-        # If there is no match dictionary, return the gap weight.
-        if self.match_dict is None:
-            return self.gap_weight
-        # Otherwise, return the gap weight according to the match dictionary.
+        # If there is no match function, return the gap weight.
+        if self.match_func is None:
+            ret = self.gap_weight
+        # Otherwise, return the gap weight according to the match function.
         else:
-            if c in self.match_dict and self.gap_char in self.match_dict[c]:
-                return self.match_dict[c][self.gap_char]
-            else:
-                return self.gap_weight
-
+            ret = self.match_func(c, self.gap_char)
+        return ret
 
     # Get the score of a character pair.
-    def get_score(self,
+    def get_score(
+        self,
         c1: Union[str, List[str]],
         c2: Union[str, List[str]],
     ) -> float:
@@ -161,10 +153,10 @@ class StringAlignment:
         else:
             return self.mismatch_weight
 
-    
-    # Get the alignment score of two strings (or list of strings). 
+    # Get the alignment score of two strings (or list of strings).
     # (This is the sum of the scores of the characters.)
-    def get_alignment_score(self,
+    def get_alignment_score(
+        self,
         str1: Union[str, List[str]],
         str2: Union[str, List[str]],
     ) -> float:
@@ -184,9 +176,9 @@ class StringAlignment:
             score += self.get_score(c1, c2)
         return score
 
-    
     # Add gaps to the shorter string.
-    def add_space_to_shorter(self,
+    def add_space_to_shorter(
+        self,
         str1: str,
         str2: str,
     ) -> Tuple[str, str]:
@@ -212,9 +204,9 @@ class StringAlignment:
         # Return the padded strings.
         return str1, str2
 
-    
     # Print the alignment.
-    def print_alignment(self,
+    def print_alignment(
+        self,
         str1: str,
         str2: str,
     ) -> None:
@@ -231,9 +223,8 @@ class StringAlignment:
         print(str1)
         print(str2)
 
-
-    
-    def get_alignment_strings_and_indices(self,
+    def get_alignment_strings_and_indices(
+        self,
         str1: str,
         str2: str,
         separator: str = ' | ',
@@ -256,14 +247,14 @@ class StringAlignment:
         alignment_indices = []
         # Get the indices of the aligned characters.
         for i in range(len(sym1)):
-            if self.bool_match(sym1[i], sym2[i]): #sym1[i] == sym2[i]:
+            if self.bool_match(sym1[i], sym2[i]):  #sym1[i] == sym2[i]:
                 alignment_indices.append((i, i))
-        
+
         return alignment_indices, sym1, sym2
-    
 
     # Compute miltiple pairs in parallel using multiprocessing.
-    def compute_multiple_pairs(self,
+    def compute_multiple_pairs(
+        self,
         pairs: List[Tuple[Union[str, List[str]], Union[str, List[str]]]],
         num_workers: int = 1,
         method: str = "multiprocessing",
@@ -295,23 +286,24 @@ class StringAlignment:
                 )
         elif method == "joblib":
             results = Parallel(n_jobs=num_workers)(
-                delayed(self.compute)(pair[0], pair[1], **kwargs) for pair in tqdm(pairs)
-            )
+                delayed(self.compute)(pair[0], pair[1], **kwargs)
+                for pair in tqdm(pairs))
         else:
             raise ValueError(f"Invalid method: {method}")
         return results
-    
+
 
 # Needleman-Wunsch algorithm class
 class NeedlemanWunsch(StringAlignment):
     # Initialize the class.
-    def __init__(self,
+    def __init__(
+        self,
         match_weight: float = 1.,
         mismatch_weight: float = -1.,
         gap_weight: float = -1.,
         gap_char: str = "-",
-        match_dict: dict = None,
-        ) -> None:
+        match_func=None,
+    ) -> None:
         r"""
         This function initializes the Needleman-Wunsch algorithm, which is used to get the global alignment of sequences (e.g., strings or lists of strings) such as DNA sequences.
         
@@ -321,7 +313,8 @@ class NeedlemanWunsch(StringAlignment):
             match_weight (float): The weight of a match (default: 1.).
             mismatch_weight (float): The weight of a mismatch (default: -1.).
             gap_weight (float): The weight of a gap (default: -1.).
-            match_dict (dict): The match dictionary (default: None).
+            match_func (function): Function that specifies match weights/costs
+            for symbol pairs (default: None).
             gap_char (str): The gap character (default: "-").
             
         .. [Needleman1970] Needleman, S.B. and Wunsch, C.D., 1970. A General Method Applicable to the Search for Similarities in the Amino Acid Sequence of Two Proteins. Journal of Molecular Biology, 48(3), pp.443-453.
@@ -331,13 +324,13 @@ class NeedlemanWunsch(StringAlignment):
             match_weight=match_weight,
             mismatch_weight=mismatch_weight,
             gap_weight=gap_weight,
-            match_dict=match_dict,
+            match_func=match_func,
             gap_char=gap_char,
         )
 
-
     # The auxilary backtrack function.
-    def backtrack(self,
+    def backtrack(
+        self,
         score_matrix: np.ndarray,
         str1: Union[str, List[str]],
         str2: Union[str, List[str]],
@@ -374,33 +367,41 @@ class NeedlemanWunsch(StringAlignment):
         # Backtrack until the current position is (0, 0).
         while i > 0 and j > 0:
             # If the current position is the result of a match/mismatch, add the characters to the aligned strings and move to the diagonal.
-            if score_matrix[i, j] == score_matrix[i - 1, j - 1] + self.get_score(str1[i - 1], str2[j - 1]):
-                insert_str1, insert_str2 = self.add_space_to_shorter(str1[i - 1], str2[j - 1])
+            if score_matrix[i, j] == score_matrix[i - 1, j - 1] + \
+                self.get_score(str1[i - 1], str2[j - 1]):
+                insert_str1, insert_str2 = \
+                    self.add_space_to_shorter(str1[i - 1], str2[j - 1])
                 i -= 1
                 j -= 1
             # If the current position is the result of a gap in str1, add a gap to str1 and the character to str2 and move to the left.
-            elif score_matrix[i, j] == score_matrix[i, j - 1] + self.get_gap_weight(str2[j - 1]):
-                insert_str1, insert_str2 = self.add_space_to_shorter(self.gap_char, str2[j - 1])
+            elif score_matrix[i,j] == score_matrix[i, j - 1] + \
+                self.get_gap_weight(str2[j - 1]):
+                insert_str1, insert_str2 = \
+                    self.add_space_to_shorter(self.gap_char, str2[j - 1])
                 j -= 1
             # If the current position is the result of a gap in str2, add a gap to str2 and the character to str1 and move up.
-            elif score_matrix[i, j] == score_matrix[i - 1, j] + self.get_gap_weight(str1[i - 1]):
-                insert_str1, insert_str2 = self.add_space_to_shorter(str1[i - 1], self.gap_char)
+            elif score_matrix[i, j] == score_matrix[i - 1, j] + \
+                self.get_gap_weight(str1[i - 1]):
+                insert_str1, insert_str2 = \
+                    self.add_space_to_shorter(str1[i - 1], self.gap_char)
                 i -= 1
-            
+
             # Add the characters to the aligned strings.
             aligned_str1 = insert_str1 + ' | ' + aligned_str1
             aligned_str2 = insert_str2 + ' | ' + aligned_str2
 
         # If there are still characters in str1, add them to the aligned strings.
         while i > 0:
-            insert_str1, insert_str2 = self.add_space_to_shorter(str1[i - 1], self.gap_char)
+            insert_str1, insert_str2 = self.add_space_to_shorter(
+                str1[i - 1], self.gap_char)
             aligned_str1 = insert_str1 + ' | ' + aligned_str1
             aligned_str2 = insert_str2 + ' | ' + aligned_str2
             i -= 1
 
         # If there are still characters in str2, add them to the aligned strings.
         while j > 0:
-            insert_str1, insert_str2 = self.add_space_to_shorter(self.gap_char, str2[j - 1])
+            insert_str1, insert_str2 = self.add_space_to_shorter(
+                self.gap_char, str2[j - 1])
             aligned_str1 = insert_str1 + ' | ' + aligned_str1
             aligned_str2 = insert_str2 + ' | ' + aligned_str2
             j -= 1
@@ -411,14 +412,15 @@ class NeedlemanWunsch(StringAlignment):
 
         # Return the aligned strings.
         return aligned_str1, aligned_str2
-    
 
     # Get the alignment of two strings (or list of strings).
-    def get_alignment(self,
+    def get_alignment(
+        self,
         str1: Union[str, List[str]],
         str2: Union[str, List[str]],
         return_score_matrix: bool = False,
-    ) -> Tuple[Union[str, List[str]], Union[str, List[str]], Optional[np.ndarray]]:
+    ) -> Tuple[Union[str, List[str]], Union[str, List[str]],
+               Optional[np.ndarray]]:
         r"""
         This is the main function in the NeedlemanWunsch class that gets the alignment of two strings (or list of strings) by using the Needleman-Wunsch algorithm.
 
@@ -446,21 +448,26 @@ class NeedlemanWunsch(StringAlignment):
 
         # Initialize the first row and column of the score matrix.
         for i in range(1, len1 + 1):
-            score_matrix[i, 0] = score_matrix[i - 1, 0] + self.get_gap_weight(str1[i - 1])
+            score_matrix[i, 0] = score_matrix[i - 1, 0] + self.get_gap_weight(
+                str1[i - 1])
         for j in range(1, len2 + 1):
-            score_matrix[0, j] = score_matrix[0, j - 1] + self.get_gap_weight(str2[j - 1])
+            score_matrix[0, j] = score_matrix[0, j - 1] + self.get_gap_weight(
+                str2[j - 1])
 
         # Dynamic programming solution (Needleman-Wunsch algorithm):
         for i in range(1, len1 + 1):
             for j in range(1, len2 + 1):
                 # Get the scores of the three possible paths.
-                match_score = score_matrix[i - 1, j - 1] + self.get_match_weight(str1[i - 1], str2[j - 1])
-                delete_score = score_matrix[i - 1, j] + self.get_gap_weight(str1[i - 1])
-                insert_score = score_matrix[i, j - 1] + self.get_gap_weight(str2[j - 1])
-                
+                match_score = score_matrix[i - 1, j - 1] + \
+                    self.get_match_weight(str1[i - 1], str2[j - 1])
+                delete_score = score_matrix[i - 1, j] + \
+                    self.get_gap_weight(str1[i - 1])
+                insert_score = score_matrix[i, j - 1] + \
+                    self.get_gap_weight(str2[j - 1])
+
                 # Get the maximum score.
                 max_score = max(match_score, delete_score, insert_score)
-                
+
                 # Fill the score matrix.
                 score_matrix[i, j] = max_score
 
@@ -475,12 +482,14 @@ class NeedlemanWunsch(StringAlignment):
 
 # Hirschberg algorithm (linear space algorithm).
 class Hirschberg(NeedlemanWunsch):
-    def __init__(self,
+
+    def __init__(
+        self,
         match_weight: Union[int, float] = 2,
         mismatch_weight: Union[int, float] = -1,
         gap_weight: Union[int, float] = -2,
         gap_char: str = '-',
-        match_dict: dict = None,
+        match_func=None,
     ) -> None:
         r"""
         This function initializes the parameters of the Hirschberg algorithm [H1975]_, a space-efficient solution to the global alignment problem. It inherits from the NeedlemanWunsch class.
@@ -490,7 +499,8 @@ class Hirschberg(NeedlemanWunsch):
             mismatch_weight (int or float): The weight of a mismatch (default: -1).
             gap_weight (int or float): The weight of a gap (default: -2).
             gap_char (str): The character used to represent a gap (default: '-').
-            match_dict (dict): The dictionary that maps the characters to their match weights (default: None).
+            match_func (function): Function that specifies match weights/costs
+            for symbol pairs (default: None).
 
         .. note::
             * The default values are the same as the ones used in the Needleman-Wunsch algorithm.
@@ -510,13 +520,13 @@ class Hirschberg(NeedlemanWunsch):
             match_weight=match_weight,
             mismatch_weight=mismatch_weight,
             gap_weight=gap_weight,
-            match_dict=match_dict,
+            match_func=match_func,
             gap_char=gap_char,
         )
 
-
     # Get the alignment of two strings (or list of strings).
-    def get_alignment(self,
+    def get_alignment(
+        self,
         str1: Union[str, List[str]],
         str2: Union[str, List[str]],
     ) -> Tuple[Union[str, List[str]], Union[str, List[str]]]:
@@ -535,7 +545,7 @@ class Hirschberg(NeedlemanWunsch):
             * To further improve the algorithm, one may limit the number of insertions and deletions in the alignment. This strategy can notably reduce the time complexity from :math:`O(mn)` to :math:`O((m + n) * k)`, where k is the maximum number of insertions or deletions allowed. By constraining the alignment around the diagonal in the score matrix with (2 * k + 1) cells, the new version of the algorithm can be called the k-banded Hirschberg algorithm. If k is arbitrarily small, this modification can lead to a significant improvement in the time complexity.
             * The k-banded Hirschberg algorithm, with its time complexity of :math:`O((m + n) * k)`, is a powerful strategy that balances space and time requirements in sequence alignment.
         """
-            
+
         # Lengths of strings str1 and str2, respectively.
         len1 = len(str1)
         len2 = len(str2)
@@ -559,9 +569,9 @@ class Hirschberg(NeedlemanWunsch):
         # Return the alignment.
         return aligned_str1, aligned_str2
 
-    
     # Get the alignment of two strings (or list of strings).
-    def get_alignment_helper(self,
+    def get_alignment_helper(
+        self,
         str1: Union[str, List[str]],
         str2: Union[str, List[str]],
     ) -> Tuple[Union[str, List[str]], Union[str, List[str]]]:
@@ -590,14 +600,16 @@ class Hirschberg(NeedlemanWunsch):
         # Check if the length of str1 is 0.
         if len1 == 0:
             # Add gap characters to the shorter string (i.e., str1).
-            for j in range(1, len2+1):
-                insert_str1, insert_str2 = self.add_space_to_shorter(self.gap_char, str2[j-1])
+            for j in range(1, len2 + 1):
+                insert_str1, insert_str2 = self.add_space_to_shorter(
+                    self.gap_char, str2[j - 1])
                 aligned_str1 = aligned_str1 + ' | ' + insert_str1
                 aligned_str2 = aligned_str2 + ' | ' + insert_str2
         elif len2 == 0:
             # Add gap characters to the shorter string (i.e., str2).
-            for i in range(1, len1+1):
-                insert_str1, insert_str2 = self.add_space_to_shorter(str1[i-1], self.gap_char)
+            for i in range(1, len1 + 1):
+                insert_str1, insert_str2 = self.add_space_to_shorter(
+                    str1[i - 1], self.gap_char)
                 aligned_str1 = aligned_str1 + ' | ' + insert_str1
                 aligned_str2 = aligned_str2 + ' | ' + insert_str2
         elif len1 == 1 or len2 == 1:
@@ -609,16 +621,19 @@ class Hirschberg(NeedlemanWunsch):
 
             # Get the scores of the left and right substrings.
             score_row_left = self.nw_score(str1[:mid1], str2)
-            # Score-Right = Reverse ( NW-Score( Reverse(Str1-Mid1), Reverse(Str2) ) ) 
-            score_row_right = self.nw_score(str1[mid1:][::-1], str2[::-1])[::-1]
+            # Score-Right = Reverse ( NW-Score( Reverse(Str1-Mid1), Reverse(Str2) ) )
+            score_row_right = self.nw_score(str1[mid1:][::-1],
+                                            str2[::-1])[::-1]
 
             # Get mid2 = arg max score_row_left + score_row_right
             mid2 = self.get_middle_index(score_row_left, score_row_right)
 
             # Get the alignment of the left and right substrings.
-            aligned_str1_left, aligned_str2_left = self.get_alignment_helper(str1[:mid1], str2[:mid2])
-            aligned_str1_right, aligned_str2_right = self.get_alignment_helper(str1[mid1:], str2[mid2:])
-            
+            aligned_str1_left, aligned_str2_left = self.get_alignment_helper(
+                str1[:mid1], str2[:mid2])
+            aligned_str1_right, aligned_str2_right = self.get_alignment_helper(
+                str1[mid1:], str2[mid2:])
+
             # Combine the aligned strings.
             # Make sure to add ' | ' between the aligned strings only if the aligned strings are not empty.
             # This is to avoid adding ' | ' at the beginning and end of the aligned strings.
@@ -634,9 +649,9 @@ class Hirschberg(NeedlemanWunsch):
         # Return the aligned strings.
         return aligned_str1, aligned_str2
 
-
     # Return the last row of the score matrix.
-    def nw_score(self,
+    def nw_score(
+        self,
         str1: Union[str, List[str]],
         str2: Union[str, List[str]],
     ) -> List[float]:
@@ -660,17 +675,22 @@ class Hirschberg(NeedlemanWunsch):
 
         # Initialize the first row of the score matrix.
         for j in range(1, len2 + 1):
-            score_matrix[0, j] = score_matrix[0, j - 1] + self.get_gap_weight(str2[j - 1]) # insertion cost
-        
+            score_matrix[0, j] = score_matrix[0, j - 1] + \
+                self.get_gap_weight(str2[j - 1])  # insertion cost
+
         # Update the score matrix.
         for i in range(1, len1 + 1):
-            score_matrix[1, 0] = score_matrix[0, 0] + self.get_gap_weight(str1[i - 1]) # deletion cost
+            score_matrix[1, 0] = score_matrix[0, 0] + \
+                self.get_gap_weight(str1[i - 1])  # deletion cost
 
             for j in range(1, len2 + 1):
                 score_matrix[1, j] = max(
-                    score_matrix[0, j - 1] + self.get_score(str1[i - 1], str2[j - 1]), # match/mismatch cost
-                    score_matrix[0, j] + self.get_gap_weight(str1[i - 1]), # deletion cost
-                    score_matrix[1, j - 1] + self.get_gap_weight(str2[j - 1]) # insertion cost
+                    score_matrix[0, j - 1] + self.get_score(
+                        str1[i - 1], str2[j - 1]),  # match/mismatch cost
+                    score_matrix[0, j] +
+                    self.get_gap_weight(str1[i - 1]),  # deletion cost
+                    score_matrix[1, j - 1] +
+                    self.get_gap_weight(str2[j - 1])  # insertion cost
                 )
 
             # Update the score matrix.
@@ -679,9 +699,9 @@ class Hirschberg(NeedlemanWunsch):
         # Return the last row of the score matrix.
         return score_matrix[1, :]
 
-    
     # Get the middle index of str2.
-    def get_middle_index(self,
+    def get_middle_index(
+        self,
         score_left: List[float],
         score_right: List[float],
     ) -> int:
@@ -703,7 +723,7 @@ class Hirschberg(NeedlemanWunsch):
         mid2 = 0
 
         # Initialize the maximum score with the possible minimum score.
-        # Oh dear, initially I used 0 as the maximum score, but that was wrong. 
+        # Oh dear, initially I used 0 as the maximum score, but that was wrong.
         # The maximum score can be negative, so we need to use the possible minimum score instead, which is -float('inf').
         max_score = -float('inf')
 
@@ -719,12 +739,14 @@ class Hirschberg(NeedlemanWunsch):
 
 # Smith-Waterman algorithm (local alignment).
 class SmithWaterman(NeedlemanWunsch):
-    def __init__(self,
+
+    def __init__(
+        self,
         match_weight: Union[int, float] = 1,
         mismatch_weight: Union[int, float] = -1,
         gap_weight: Union[int, float] = -1,
         gap_char: str = '-',
-        match_dict: dict = None,
+        match_func=None,
     ) -> None:
         r"""
         This function initializes the class variables of the Smith-Waterman algorithm, used for local alignment of sequences (e.g., strings or lists of strings) such as DNA sequences.
@@ -734,7 +756,8 @@ class SmithWaterman(NeedlemanWunsch):
             mismatch_weight (int or float): The weight of a mismatch (default: -1).
             gap_weight (int or float): The weight of a gap (default: -1).
             gap_char (str): The character used to represent a gap (default: '-').
-            match_dict (dict): The dictionary that maps the characters to their match weights (default: None).
+            match_func (function): Function that specifies match weights/costs
+            for symbol pairs (default: None).
             
         .. note::
             * The default values are the same as the Needleman-Wunsch algorithm.
@@ -756,14 +779,14 @@ class SmithWaterman(NeedlemanWunsch):
             match_weight=match_weight,
             mismatch_weight=mismatch_weight,
             gap_weight=gap_weight,
-            match_dict=match_dict,
+            match_func=match_func,
             gap_char=gap_char,
         )
 
-    
     # Backtrack the score matrix.
     # Override the backtrack function of the NeedlemanWunsch class.
-    def backtrack(self,
+    def backtrack(
+        self,
         score_matrix: np.ndarray,
         str1: Union[str, List[str]],
         str2: Union[str, List[str]],
@@ -790,28 +813,35 @@ class SmithWaterman(NeedlemanWunsch):
 
         # Get the position with the maximum score in the score matrix.
         # TODO(msuzgun): See if there is a faster way to get the position with the maximum score in the score matrix.
-        i, j = np.unravel_index(np.argmax(score_matrix, axis=None), score_matrix.shape)
+        i, j = np.unravel_index(np.argmax(score_matrix, axis=None),
+                                score_matrix.shape)
 
         # Backtrack the score matrix.
         while score_matrix[i, j] != 0:
             # Get the scores of the three possible paths.
-            match_score = score_matrix[i - 1, j - 1] + self.get_match_weight(str1[i - 1], str2[j - 1])
-            delete_score = score_matrix[i - 1, j] + self.get_gap_weight(str1[i - 1])
-            insert_score = score_matrix[i, j - 1] + self.get_gap_weight(str2[j - 1])
+            match_score = score_matrix[i - 1, j - 1] + self.get_match_weight(
+                str1[i - 1], str2[j - 1])
+            delete_score = score_matrix[i - 1, j] + self.get_gap_weight(
+                str1[i - 1])
+            insert_score = score_matrix[i, j - 1] + self.get_gap_weight(
+                str2[j - 1])
 
             # Get the maximum score.
             max_score = max(match_score, delete_score, insert_score)
 
             # Backtrack the score matrix.
             if max_score == match_score:
-                insert_str1, insert_str2 = self.add_space_to_shorter(str1[i - 1], str2[j - 1])
+                insert_str1, insert_str2 = self.add_space_to_shorter(
+                    str1[i - 1], str2[j - 1])
                 i -= 1
                 j -= 1
             elif max_score == delete_score:
-                insert_str1, insert_str2 = self.add_space_to_shorter(str1[i - 1], self.gap_char)
+                insert_str1, insert_str2 = self.add_space_to_shorter(
+                    str1[i - 1], self.gap_char)
                 i -= 1
             elif max_score == insert_score:
-                insert_str1, insert_str2 = self.add_space_to_shorter(self.gap_char, str2[j - 1])
+                insert_str1, insert_str2 = self.add_space_to_shorter(
+                    self.gap_char, str2[j - 1])
                 j -= 1
 
             # Add the characters to the aligned strings.
@@ -824,12 +854,11 @@ class SmithWaterman(NeedlemanWunsch):
 
         # Return the aligned substrings.
         return aligned_str1, aligned_str2
-    
 
-    
     # Get the alignment of two strings (or list of strings).
     # Override the get_alignment function of the NeedlemanWunsch class.
-    def get_alignment(self,
+    def get_alignment(
+        self,
         str1: Union[str, List[str]],
         str2: Union[str, List[str]],
         return_score_matrix: bool = False,
@@ -851,7 +880,7 @@ class SmithWaterman(NeedlemanWunsch):
             * Despite these differences, the time and space complexity of the Smith-Waterman algorithm remain the same as that of the Needleman-Wunsch algorithm. It should be noted that most of the code in this function is identical to that in the get_alignment function of the NeedlemanWunsch class.
         """
 
-         # Lengths of strings str1 and str2, respectively.
+        # Lengths of strings str1 and str2, respectively.
         len1 = len(str1)
         len2 = len(str2)
 
@@ -865,15 +894,18 @@ class SmithWaterman(NeedlemanWunsch):
         for i in range(1, len1 + 1):
             for j in range(1, len2 + 1):
                 # Get the scores of the three possible paths.
-                match_score = score_matrix[i - 1, j - 1] + self.get_match_weight(str1[i - 1], str2[j - 1])
-                delete_score = score_matrix[i - 1, j] + self.get_gap_weight(str1[i - 1])
-                insert_score = score_matrix[i, j - 1] + self.get_gap_weight(str2[j - 1])
-                
+                match_score = score_matrix[i - 1, j - 1] + \
+                    self.get_match_weight(str1[i - 1], str2[j - 1])
+                delete_score = score_matrix[i - 1, j] + \
+                    self.get_gap_weight(str1[i - 1])
+                insert_score = score_matrix[i, j - 1] + \
+                    self.get_gap_weight(str2[j - 1])
+
                 # Get the maximum score.
                 # Note that this is the only difference between the Smith-Waterman algorithm and the Needleman-Wunsch algorithm.
                 # The max function is replaced by the max function with 0 as the default value.
                 max_score = max(match_score, delete_score, insert_score, 0.)
-                
+
                 # Fill the score matrix.
                 score_matrix[i, j] = max_score
 
@@ -888,16 +920,20 @@ class SmithWaterman(NeedlemanWunsch):
 
 # Dynamic time warping (DTW) class.
 class DTW:
+
     def __init__(self) -> None:
         r"""
         This function initializes the Dynamic time warping (DTW) class.
         """
         pass
-    
+
     # Get the alignment indices of two sequences (or list of sequences) by using the DTW algorithm.
-    def get_alignment_path(self,
-        sequence1: Union[str, List[str], int, List[int], float, List[float], np.ndarray],
-        sequence2: Union[str, List[str], int, List[int], float, List[float], np.ndarray],
+    def get_alignment_path(
+        self,
+        sequence1: Union[str, List[str], int, List[int], float, List[float],
+                         np.ndarray],
+        sequence2: Union[str, List[str], int, List[int], float, List[float],
+                         np.ndarray],
         distance_metric: str = 'absolute_difference',
         p_value: Optional[int] = None,
     ) -> List[Tuple[int, int]]:
@@ -928,10 +964,14 @@ class DTW:
 
         # Check if the distance function is supported.
         if distance_metric not in ['absolute_difference', 'square_difference']:
-            raise ValueError("The distance function must be either 'absolute_difference' or 'square_difference'.")
+            raise ValueError(
+                "The distance function must be either 'absolute_difference' or 'square_difference'."
+            )
 
         # If the sequences are strings or lists of strings, convert them to lists of integers (ASCII codes), in np.ndarray format.
-        if type(sequence1) == str or (type(sequence1) == list and len(sequence1) > 0 and type(sequence1[0]) == str):
+        if type(sequence1) == str or (type(sequence1) == list
+                                      and len(sequence1) > 0
+                                      and type(sequence1[0]) == str):
             sequence1 = np.array([ord(char) for char in sequence1])
             sequence2 = np.array([ord(char) for char in sequence2])
 
@@ -953,14 +993,12 @@ class DTW:
                     cell_distance = abs(sequence1[i - 1] - sequence2[j - 1])
                 else:
                     # distance_metric == 'square_difference'
-                    cell_distance = (sequence1[i - 1] - sequence2[j - 1]) ** 2
+                    cell_distance = (sequence1[i - 1] - sequence2[j - 1])**2
 
                 # Fill the DTW distance matrix.
                 distance_matrix[i, j] = cell_distance + min(
-                        distance_matrix[i - 1, j],
-                        distance_matrix[i, j - 1],
-                        distance_matrix[i - 1, j - 1]
-                    )
+                    distance_matrix[i - 1, j], distance_matrix[i, j - 1],
+                    distance_matrix[i - 1, j - 1])
 
         # Initialize the alignment.
         alignment = []
@@ -975,7 +1013,8 @@ class DTW:
             elif j == 0:
                 i -= 1
             else:
-                if distance_matrix[i - 1, j] < distance_matrix[i, j - 1] and distance_matrix[i - 1, j] < distance_matrix[i - 1, j - 1]:
+                if distance_matrix[i - 1, j] < distance_matrix[i, j - 1] \
+                and distance_matrix[i - 1, j] < distance_matrix[i - 1, j - 1]:
                     i -= 1
                 elif distance_matrix[i, j - 1] < distance_matrix[i - 1, j - 1]:
                     j -= 1
@@ -988,14 +1027,15 @@ class DTW:
 
         # Return the alignment.
         return alignment
-    
+
 
 # Longest common subsequence (LCSubsequenceuence) class
 class LongestCommonSubsequence(StringAlignment):
     # Initialize the class
-    def __init__(self, 
+    def __init__(
+        self,
         list_of_list_separator: str = " ## ",
-        ) -> None:
+    ) -> None:
         r"""
         This function initializes the Longest Common Subsequence (LCSubsequenceuence) class, which inherits from the StringAlignment class.
 
@@ -1030,9 +1070,9 @@ class LongestCommonSubsequence(StringAlignment):
         # Set the list of list separator.
         self.list_of_list_separator = list_of_list_separator
 
-
     # Compute the longest common subsequence between two strings
-    def compute(self,
+    def compute(
+        self,
         str1: Union[str, List[str]],
         str2: Union[str, List[str]],
         returnCandidates: bool = False,
@@ -1069,12 +1109,12 @@ class LongestCommonSubsequence(StringAlignment):
         for i in range(1, n + 1):
             for j in range(1, m + 1):
                 # if str1[i-1] == str2[j-1]: # This is the original code. changed: 2023-03-19, 10:05 PM
-                if self.bool_match(str1[i-1], str2[j-1]):
-                    dist[i, j] = dist[i-1, j-1] + 1
+                if self.bool_match(str1[i - 1], str2[j - 1]):
+                    dist[i, j] = dist[i - 1, j - 1] + 1
                 else:
-                    dist[i, j] = max(dist[i-1, j], dist[i, j-1])
+                    dist[i, j] = max(dist[i - 1, j], dist[i, j - 1])
 
-        # TODO(msuzgun): At the moment, the backtrack function is not optimized and pretty slow. It should be optimized! 
+        # TODO(msuzgun): At the moment, the backtrack function is not optimized and pretty slow. It should be optimized!
         def backtrack(i: int, j: int) -> Union[List[str], List[List[str]]]:
             """
             This function, which is called recursively and inside the compute function, is used to backtrack the distance matrix to compute the longest common subsequence.
@@ -1093,27 +1133,25 @@ class LongestCommonSubsequence(StringAlignment):
 
             # If the characters at the current row and column of the distance matrix are equal, then the current character is part of the longest common subsequence.
             # if str1[i-1] == str2[j-1]: # This is the original code. changed: 2023-03-19, 10:05 PM
-            if self.bool_match(str1[i-1], str2[j-1]):
+            if self.bool_match(str1[i - 1], str2[j - 1]):
                 # insert_elt = str1[i-1] if boolList else str1[i-1] // This is the original code.
-                insert_elt = [str1[i-1]] if boolList else str1[i-1]
+                insert_elt = [str1[i - 1]] if boolList else str1[i - 1]
                 candidates = list(
                     set(
                         cartesian_product(
-                            backtrack(i-1, j-1),
+                            backtrack(i - 1, j - 1),
                             insert_elt,
                             boolList=boolList,
                             list_of_list_separator=self.list_of_list_separator,
-                        )
-                    ) 
-                )
+                        )))
                 return candidates
 
             # If the characters at the current row and column of the distance matrix are not equal, then the current character is not part of the longest common subsequence.
             candidates = []
-            if dist[i, j-1] >= dist[i-1, j]:
-                candidates = backtrack(i, j-1)
-            if dist[i-1, j] >= dist[i, j-1]:
-                candidates += backtrack(i-1, j)
+            if dist[i, j - 1] >= dist[i - 1, j]:
+                candidates = backtrack(i, j - 1)
+            if dist[i - 1, j] >= dist[i, j - 1]:
+                candidates += backtrack(i - 1, j)
             return list(set(candidates))
 
         # Compute the longest common subsequence.
@@ -1122,18 +1160,19 @@ class LongestCommonSubsequence(StringAlignment):
             candidates = backtrack(n, m)
             if boolList:
                 candidates = [
-                    elt.split(self.list_of_list_separator) for elt in candidates
+                    elt.split(self.list_of_list_separator)
+                    for elt in candidates
                 ]
         return dist[n, m], candidates
-
 
 
 # Longest common substring (LCSubstring) class
 class LongestCommonSubstring(LongestCommonSubsequence):
     # Initialize the class
-    def __init__(self, 
+    def __init__(
+        self,
         list_of_list_separator: str = " ## ",
-        ) -> None:
+    ) -> None:
         r"""
         This function initializes the LongestCommonSubstring (LCSubstring) class.
 
@@ -1166,9 +1205,9 @@ class LongestCommonSubstring(LongestCommonSubsequence):
         # Separator to use when the inputs are lists of strings.
         super().__init__(list_of_list_separator=list_of_list_separator)
 
-
     # Compute the longest common substring between two strings
-    def compute(self,
+    def compute(
+        self,
         str1: Union[str, List[str]],
         str2: Union[str, List[str]],
         returnCandidates: bool = False,
@@ -1196,7 +1235,7 @@ class LongestCommonSubstring(LongestCommonSubsequence):
         boolList = False
         if isinstance(str1, list) and isinstance(str2, list):
             boolList = True
-        
+
         # Lengths of strings str1 and str2, respectively.
         n = len(str1)
         m = len(str2)
@@ -1214,8 +1253,8 @@ class LongestCommonSubstring(LongestCommonSubsequence):
         for i in range(1, n + 1):
             for j in range(1, m + 1):
                 # if str1[i-1] == str2[j-1]: # # This is the original code. changed: 2023-03-19, 10:05 PM
-                if self.bool_match(str1[i-1], str2[j-1]):
-                    dist[i, j] = dist[i-1, j-1] + 1
+                if self.bool_match(str1[i - 1], str2[j - 1]):
+                    dist[i, j] = dist[i - 1, j - 1] + 1
                     if dist[i, j] > longest_common_substring_length:
                         longest_common_substring_length = dist[i, j]
                         longest_common_substring_indices = [i]
@@ -1228,19 +1267,25 @@ class LongestCommonSubstring(LongestCommonSubsequence):
 
         # If returnCandidates is True, then additionally return the set of longest common substrings.
         if returnCandidates:
-            longest_common_substring_candidates = [str1[i-longest_common_substring_length:i] for i in longest_common_substring_indices]
+            longest_common_substring_candidates = [
+                str1[i - longest_common_substring_length:i]
+                for i in longest_common_substring_indices
+            ]
             if boolList:
                 # TODO(msuzgun): Double check this. Correct, but there might be a better way to do this.
-                longest_common_substring_candidates = list(set(
-                    [
-                        f"{self.list_of_list_separator}".join(cand) for cand in longest_common_substring_candidates
-                    ]
-                ))
+                longest_common_substring_candidates = list(
+                    set([
+                        f"{self.list_of_list_separator}".join(cand)
+                        for cand in longest_common_substring_candidates
+                    ]))
                 longest_common_substring_candidates = [
-                    cand.split(self.list_of_list_separator) for cand in longest_common_substring_candidates
+                    cand.split(self.list_of_list_separator)
+                    for cand in longest_common_substring_candidates
                 ]
-                longest_common_substring_candidates = set(tuple(elt) for elt in longest_common_substring_candidates)
+                longest_common_substring_candidates = set(
+                    tuple(elt) for elt in longest_common_substring_candidates)
             else:
-                longest_common_substring_candidates = list(set(longest_common_substring_candidates))
+                longest_common_substring_candidates = list(
+                    set(longest_common_substring_candidates))
             return longest_common_substring_length, longest_common_substring_candidates
         return longest_common_substring_length, None
