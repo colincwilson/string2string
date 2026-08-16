@@ -848,10 +848,9 @@ class SmithWaterman(NeedlemanWunsch):
                     self.gap_char, str2[j - 1])
                 j -= 1
 
-            if not return_indices:
-                # Add the characters to the aligned strings.
-                aligned_str1 = insert_str1 + ' | ' + aligned_str1
-                aligned_str2 = insert_str2 + ' | ' + aligned_str2
+            # Add the characters to the aligned strings.
+            aligned_str1 = insert_str1 + ' | ' + aligned_str1
+            aligned_str2 = insert_str2 + ' | ' + aligned_str2
 
         # Remove the last ' | '.
         aligned_str1 = aligned_str1[:-3]
