@@ -939,7 +939,7 @@ class SmithWaterman(NeedlemanWunsch):
         ret = backtrack_result
 
         if return_score_matrix:
-            ret = ret, score_matrix
+            ret += (score_matrix, )
 
         return ret
 
