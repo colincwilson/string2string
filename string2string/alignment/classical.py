@@ -856,14 +856,13 @@ class SmithWaterman(NeedlemanWunsch):
         aligned_str1 = aligned_str1[:-3]
         aligned_str2 = aligned_str2[:-3]
 
-        ret_str = (aligned_str1, aligned_str2)
+        ret = ((aligned_str1, aligned_str2), )
 
         if return_indices:
-            ret_indx = ((i, end_i), (j, end_j))
-            return ret_str, ret_indx
+            ret += ((i, end_i), (j, end_j))
 
         # Return the aligned substrings, optionally with range indices.
-        return ret_str
+        return ret
 
     # Get the alignment of two strings (or list of strings).
     # Override the get_alignment function of the NeedlemanWunsch class.
