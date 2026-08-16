@@ -252,7 +252,7 @@ class StringAlignment:
 
         return alignment_indices, sym1, sym2
 
-    # Compute miltiple pairs in parallel using multiprocessing.
+    # Compute multiple pairs in parallel using multiprocessing.
     def compute_multiple_pairs(
         self,
         pairs: List[Tuple[Union[str, List[str]], Union[str, List[str]]]],
@@ -334,7 +334,7 @@ class NeedlemanWunsch(StringAlignment):
         score_matrix: np.ndarray,
         str1: Union[str, List[str]],
         str2: Union[str, List[str]],
-    ) -> Tuple[Union[str, List[str]], Union[str, List[str]]]:
+    ):
         r"""
         This function is an auxilary function, used by the get_alignment() function, that backtracks the score matrix to get the aligned strings.
 
@@ -419,8 +419,7 @@ class NeedlemanWunsch(StringAlignment):
         str1: Union[str, List[str]],
         str2: Union[str, List[str]],
         return_score_matrix: bool = False,
-    ) -> Tuple[Union[str, List[str]], Union[str, List[str]],
-               Optional[np.ndarray]]:
+    ):
         r"""
         This is the main function in the NeedlemanWunsch class that gets the alignment of two strings (or list of strings) by using the Needleman-Wunsch algorithm.
 
@@ -529,7 +528,7 @@ class Hirschberg(NeedlemanWunsch):
         self,
         str1: Union[str, List[str]],
         str2: Union[str, List[str]],
-    ) -> Tuple[Union[str, List[str]], Union[str, List[str]]]:
+    ):
         r"""
         This function gets the alignment of two strings (or list of strings) by using the Hirschberg algorithm.
 
@@ -574,7 +573,7 @@ class Hirschberg(NeedlemanWunsch):
         self,
         str1: Union[str, List[str]],
         str2: Union[str, List[str]],
-    ) -> Tuple[Union[str, List[str]], Union[str, List[str]]]:
+    ):
         """
         This is a helper function that is called by the get_alignment() function. This function gets the alignment of two strings (or list of strings) by using the Hirschberg algorithm.
         
@@ -790,7 +789,8 @@ class SmithWaterman(NeedlemanWunsch):
         score_matrix: np.ndarray,
         str1: Union[str, List[str]],
         str2: Union[str, List[str]],
-    ) -> Tuple[Union[str, List[str]], Union[str, List[str]]]:
+        return_indices: bool = False,
+    ):
         """
         This function overrides the backtrack function of the NeedlemanWunsch class to get an optimal local alignment between two strings (or list of strings).
 
@@ -801,6 +801,9 @@ class SmithWaterman(NeedlemanWunsch):
 
         Returns:
             The aligned substrings as a tuple of two strings (or list of strings).
+
+            If ``return_indices`` is True, also returns the start/end slice bounds of
+            the aligned substrings as ``((start1, end1), (start2, end2))``.
 
         .. note::
             * The backtrack function used in this function is different from the backtrack function used in the Needleman-Wunsch algorithm. Here we start from the position with the highest score in the score matrix and trace back to the first position that has a score of zero. This is because the highest-scoring subsequence may not necessarily span the entire length of the sequences being aligned.
@@ -815,6 +818,7 @@ class SmithWaterman(NeedlemanWunsch):
         # TODO(msuzgun): See if there is a faster way to get the position with the maximum score in the score matrix.
         i, j = np.unravel_index(np.argmax(score_matrix, axis=None),
                                 score_matrix.shape)
+        end_i, end_j = i, j
 
         # Backtrack the score matrix.
         while score_matrix[i, j] != 0:
@@ -844,16 +848,22 @@ class SmithWaterman(NeedlemanWunsch):
                     self.gap_char, str2[j - 1])
                 j -= 1
 
-            # Add the characters to the aligned strings.
-            aligned_str1 = insert_str1 + ' | ' + aligned_str1
-            aligned_str2 = insert_str2 + ' | ' + aligned_str2
+            if not return_indices:
+                # Add the characters to the aligned strings.
+                aligned_str1 = insert_str1 + ' | ' + aligned_str1
+                aligned_str2 = insert_str2 + ' | ' + aligned_str2
 
         # Remove the last ' | '.
         aligned_str1 = aligned_str1[:-3]
         aligned_str2 = aligned_str2[:-3]
 
-        # Return the aligned substrings.
-        return aligned_str1, aligned_str2
+        ret = (aligned_str1, aligned_str2)
+
+        if return_indices:
+            ret += ((i, end_i), (j, end_j))
+
+        # Return the aligned substrings, optionally with range indices.
+        return ret
 
     # Get the alignment of two strings (or list of strings).
     # Override the get_alignment function of the NeedlemanWunsch class.
@@ -862,7 +872,8 @@ class SmithWaterman(NeedlemanWunsch):
         str1: Union[str, List[str]],
         str2: Union[str, List[str]],
         return_score_matrix: bool = False,
-    ) -> Tuple[Union[str, List[str]], Union[str, List[str]]]:
+        return_indices: bool = False,
+    ):
         """
         This function overrides the get_alignment function of the NeedlemanWunsch class to get the alignment of two strings (or list of strings) by using the Smith-Waterman algorithm.
 
@@ -870,9 +881,16 @@ class SmithWaterman(NeedlemanWunsch):
             str1 (str or list of str): The first string (or list of strings).
             str2 (str or list of str): The second string (or list of strings).
             return_score_matrix (bool): Whether to return the score matrix (default: False)
+            return_indices (bool): Whether to return the start/end indices of the aligned substrings instead of the aligned strings (default: False).
 
         Returns:
-            The aligned strings as a tuple of two strings (or list of strings). If return_score_matrix is True, the score matrix is also returned.
+            The aligned strings as a tuple of two strings (or list of strings).
+            If ``return_indices`` is True, also returns the start/end slice bounds of
+            the aligned substrings.
+
+            If return_score_matrix is True, the score matrix is also returned.
+            If return_indices is True, the start/end slice bounds of the aligned substrings are returned as an additional item.
+            If both return_indices and return_score_matrix are True, the score matrix is returned as the final item.
 
         .. note::
             * The Smith-Waterman algorithm is a dynamic programming algorithm that finds the optimal local alignment between two strings (or list of strings).
@@ -910,12 +928,20 @@ class SmithWaterman(NeedlemanWunsch):
                 score_matrix[i, j] = max_score
 
         # Get the alignment.
-        aligned_str1, aligned_str2 = self.backtrack(score_matrix, str1, str2)
+        backtrack_result = self.backtrack(
+            score_matrix,
+            str1,
+            str2,
+            return_indices=return_indices,
+        )
 
-        # Return the alignment and the score matrix.
+        # Return alignment optionally with score matrix.
+        ret = backtrack_result
+
         if return_score_matrix:
-            return aligned_str1, aligned_str2, score_matrix
-        return aligned_str1, aligned_str2
+            ret += (score_matrix, )
+
+        return ret
 
 
 # Dynamic time warping (DTW) class.
