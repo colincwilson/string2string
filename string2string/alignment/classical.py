@@ -9,11 +9,16 @@
 """
 
 import multiprocessing
+from collections import namedtuple
 from joblib import Parallel, delayed
 from tqdm import tqdm
 from typing import List, Union, Tuple, Optional
 import numpy as np
 from string2string.misc.basic_functions import cartesian_product
+
+Alignment = namedtuple('Alignment',
+                       ['strings', 'indices', 'score', 'score_matrix'],
+                       defaults=(None, None, None, None))
 
 
 # Parent class for all alignment algorithms
@@ -411,7 +416,8 @@ class NeedlemanWunsch(StringAlignment):
         aligned_str2 = aligned_str2[:-3]
 
         # Return the aligned strings.
-        return aligned_str1, aligned_str2
+        ret = Alignment(strings=(aligned_str1, aligned_str2))
+        return ret
 
     # Get the alignment of two strings (or list of strings).
     def get_alignment(
@@ -471,12 +477,12 @@ class NeedlemanWunsch(StringAlignment):
                 score_matrix[i, j] = max_score
 
         # Get the alignment.
-        aligned_str1, aligned_str2 = self.backtrack(score_matrix, str1, str2)
+        ret = self.backtrack(score_matrix, str1, str2)
 
         # Return the alignment and the score matrix.
         if return_score_matrix:
-            return aligned_str1, aligned_str2, score_matrix
-        return aligned_str1, aligned_str2
+            ret = ret._replace(score_matrix=score_matrix)
+        return ret
 
 
 # Hirschberg algorithm (linear space algorithm).
@@ -566,7 +572,7 @@ class Hirschberg(NeedlemanWunsch):
         aligned_str2 = aligned_str2.replace('|  |', '|')
 
         # Return the alignment.
-        return aligned_str1, aligned_str2
+        ret = Alignment(strings=(aligned_str1, aligned_str2))
 
     # Get the alignment of two strings (or list of strings).
     def get_alignment_helper(
@@ -818,6 +824,7 @@ class SmithWaterman(NeedlemanWunsch):
         # TODO(msuzgun): See if there is a faster way to get the position with the maximum score in the score matrix.
         i, j = np.unravel_index(np.argmax(score_matrix, axis=None),
                                 score_matrix.shape)
+        i, j = int(i), int(j)
         end_i, end_j = i, j
 
         # Backtrack the score matrix.
@@ -856,10 +863,11 @@ class SmithWaterman(NeedlemanWunsch):
         aligned_str1 = aligned_str1[:-3]
         aligned_str2 = aligned_str2[:-3]
 
-        ret = ((aligned_str1, aligned_str2), )
-
         if return_indices:
-            ret += (((i, end_i), (j, end_j)), )
+            ret = Alignment(strings=(aligned_str1, aligned_str2),
+                            indices=((i, end_i), (j, end_j)))
+        else:
+            ret = Alignment(strings=(aligned_str1, aligned_str2))
 
         # Return the aligned substrings, optionally with range indices.
         return ret
@@ -938,7 +946,7 @@ class SmithWaterman(NeedlemanWunsch):
         ret = backtrack_result
 
         if return_score_matrix:
-            ret += (score_matrix, )
+            ret = ret._replace(score_matrix=score_matrix)
 
         return ret
 
