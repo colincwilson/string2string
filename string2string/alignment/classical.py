@@ -871,8 +871,8 @@ class SmithWaterman(NeedlemanWunsch):
         self,
         str1: Union[str, List[str]],
         str2: Union[str, List[str]],
-        return_score_matrix: bool = False,
         return_indices: bool = False,
+        return_score_matrix: bool = False,
     ):
         """
         This function overrides the get_alignment function of the NeedlemanWunsch class to get the alignment of two strings (or list of strings) by using the Smith-Waterman algorithm.
@@ -880,16 +880,16 @@ class SmithWaterman(NeedlemanWunsch):
         Arguments:
             str1 (str or list of str): The first string (or list of strings).
             str2 (str or list of str): The second string (or list of strings).
+            return_indices (bool): Whether to return the start/end indices of the aligned substrings instead of the aligned strings (default: False)
             return_score_matrix (bool): Whether to return the score matrix (default: False)
-            return_indices (bool): Whether to return the start/end indices of the aligned substrings instead of the aligned strings (default: False).
 
         Returns:
             The aligned strings as a tuple of two strings (or list of strings).
             If ``return_indices`` is True, also returns the start/end slice bounds of
             the aligned substrings.
 
-            If return_score_matrix is True, the score matrix is also returned.
             If return_indices is True, the start/end slice bounds of the aligned substrings are returned as an additional item.
+            If return_score_matrix is True, the score matrix is also returned.
             If both return_indices and return_score_matrix are True, the score matrix is returned as the final item.
 
         .. note::
