@@ -72,14 +72,10 @@ class StringAlignment:
         Returns:
             Whether the two characters match (True or False)
         """
-
-        # If there is no match function, return whether the characters are the same.
-        if self.match_func is None:
-            return c1 == c2
-        # Otherwise, return whether the characters match according to the match function.
-        else:
+        if self.match_func:
             match_weight = self.match_func(c1, c2)
-            return (match_weight >= 0)  # checkme
+            return (match_weight >= 0)  # checkme, or == 1 ?
+        return (c1 == c2)
 
     # Get the match weight.
     def get_match_weight(
@@ -97,17 +93,13 @@ class StringAlignment:
         Returns:
             The match weight of the two characters or strings.
         """
-
-        # If there is no match function, return the match weight if the two characters are the same, and the mismatch weight otherwise.
-        if self.match_func is None:
-            if c1 == c2:
-                ret = self.match_weight
-            else:
-                ret = self.mismatch_weight
-        # Otherwise, return the match weight according to the match function.
+        if self.match_func:
+            match_weight = self.match_func(c1, c2)
+            return match_weight
+        if c1 == c2:
+            return self.match_weight
         else:
-            ret = self.match_func(c1, c2)
-        return ret
+            return self.mismatch_weight
 
     # Get the gap weight.
     def get_gap_weight(
@@ -123,14 +115,10 @@ class StringAlignment:
         Returns:
             The gap weight of the character or string.
         """
-
-        # If there is no match function, return the gap weight.
-        if self.match_func is None:
-            ret = self.gap_weight
-        # Otherwise, return the gap weight according to the match function.
-        else:
-            ret = self.match_func(c, self.gap_char)
-        return ret
+        if self.match_func:
+            gap_weight = self.match_func(c, self.gap_char)
+            return gap_weight
+        return self.gap_weight
 
     # Get the score of a character pair.
     def get_score(
@@ -148,13 +136,13 @@ class StringAlignment:
         Returns:
             The score of the character or string pair.
         """
-        # If the characters are the same, return the match weight.
+        if self.match_func:
+            score = self.match_func(c1, c2)
+            return score
         if c1 == c2:
             return self.match_weight
-        # If one of the characters is a gap, return the gap weight.
         elif c1 == self.gap_char or c2 == self.gap_char:
             return self.gap_weight
-        # Otherwise, return the mismatch weight.
         else:
             return self.mismatch_weight
 
@@ -808,8 +796,7 @@ class SmithWaterman(NeedlemanWunsch):
         Returns:
             The aligned substrings as a tuple of two strings (or list of strings).
 
-            If ``return_indices`` is True, also returns the start/end slice bounds of
-            the aligned substrings as ``((start1, end1), (start2, end2))``.
+            If ``return_indices`` is True, also returns the start/end slice bounds of the aligned substrings as ``((start1, end1), (start2, end2))``.
 
         .. note::
             * The backtrack function used in this function is different from the backtrack function used in the Needleman-Wunsch algorithm. Here we start from the position with the highest score in the score matrix and trace back to the first position that has a score of zero. This is because the highest-scoring subsequence may not necessarily span the entire length of the sequences being aligned.
@@ -817,8 +804,8 @@ class SmithWaterman(NeedlemanWunsch):
         """
 
         # Initialize the aligned substrings.
-        aligned_str1 = ""
-        aligned_str2 = ""
+        aligned_str1 = []
+        aligned_str2 = []
 
         # Get the position with the maximum score in the score matrix.
         # TODO(msuzgun): See if there is a faster way to get the position with the maximum score in the score matrix.
@@ -856,12 +843,16 @@ class SmithWaterman(NeedlemanWunsch):
                 j -= 1
 
             # Add the characters to the aligned strings.
-            aligned_str1 = insert_str1 + ' | ' + aligned_str1
-            aligned_str2 = insert_str2 + ' | ' + aligned_str2
+            aligned_str1 = [insert_str1] + aligned_str1
+            aligned_str2 = [insert_str2] + aligned_str2
 
-        # Remove the last ' | '.
-        aligned_str1 = aligned_str1[:-3]
-        aligned_str2 = aligned_str2[:-3]
+        # # Remove the last ' | '.
+        # aligned_str1 = aligned_str1[:-3]
+        # aligned_str2 = aligned_str2[:-3]
+
+        # Convert aligned sequences to tuples for hashing.
+        aligned_str1 = tuple(aligned_str1)
+        aligned_str2 = tuple(aligned_str2)
 
         if return_indices:
             ret = Alignment(strings=(aligned_str1, aligned_str2),
