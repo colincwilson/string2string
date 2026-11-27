@@ -216,6 +216,20 @@ class StringAlignment:
         print(str1)
         print(str2)
 
+    def get_alignment_pairs(
+        self,
+        str1: Union[str, List[str]],
+        str2: Union[str, List[str]],
+    ): -> List[Tuple[str, str, float]]
+        """
+        Return pairs of aligned characters with their scores.
+        """
+        alignment_pairs = []
+        for c1, c2 in zip(str1, str2):
+            score = self.get_score(c1, c2)
+            alignment_pairs.append((c1, c2, score))
+        return alignment_pairs
+
     def get_alignment_strings_and_indices(
         self,
         str1: str,
@@ -224,6 +238,7 @@ class StringAlignment:
     ) -> Tuple[Tuple[List[int], List[int]], List[str], List[str]]:
         """
         This function returns the indices of the aligned characters, and the two strings separated by the separator.
+        note: not for Smith-Waterman; uses bool_match()
 
         Arguments:
             str1 (str): The first string, separated by the separator.
@@ -883,8 +898,8 @@ class SmithWaterman(NeedlemanWunsch):
 
         Returns:
             The aligned strings as a tuple of two strings (or list of strings).
-            If ``return_indices`` is True, also returns the start/end slice bounds of
-            the aligned substrings.
+            If ``return_indices`` is True, also returns the start/end slice
+            bounds of the aligned substrings.
 
             If return_indices is True, the start/end slice bounds of the aligned substrings are returned as an additional item.
             If return_score_matrix is True, the score matrix is also returned.
