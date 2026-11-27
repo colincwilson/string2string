@@ -220,7 +220,7 @@ class StringAlignment:
         self,
         str1: Union[str, List[str]],
         str2: Union[str, List[str]],
-    ): -> List[Tuple[str, str, float]]
+    ) -> List[Tuple[str, str, float]]:
         """
         Return pairs of aligned characters with their scores.
         """
@@ -809,8 +809,7 @@ class SmithWaterman(NeedlemanWunsch):
             str2 (str or list of str): The second string (or list of strings).
 
         Returns:
-            The aligned substrings as a tuple of two strings (or list of strings).
-
+            The aligned substrings as two tuples of characters.
             If ``return_indices`` is True, also returns the start/end slice bounds of the aligned substrings as ``((start1, end1), (start2, end2))``.
 
         .. note::
@@ -897,11 +896,9 @@ class SmithWaterman(NeedlemanWunsch):
             return_score_matrix (bool): Whether to return the score matrix (default: False)
 
         Returns:
-            The aligned strings as a tuple of two strings (or list of strings).
-            If ``return_indices`` is True, also returns the start/end slice
+            The aligned strings as two tuples of characters.
+            If return_indices is True, also returns the start/end slice
             bounds of the aligned substrings.
-
-            If return_indices is True, the start/end slice bounds of the aligned substrings are returned as an additional item.
             If return_score_matrix is True, the score matrix is also returned.
             If both return_indices and return_score_matrix are True, the score matrix is returned as the final item.
 
