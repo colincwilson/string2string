@@ -21,6 +21,7 @@ Alignment = namedtuple('Alignment',
                        defaults=(None, None, None, None))
 
 
+# # # # # # # # # #
 # Parent class for all alignment algorithms
 class StringAlignment:
     """
@@ -301,6 +302,7 @@ class StringAlignment:
         return results
 
 
+# # # # # # # # # #
 # Needleman-Wunsch algorithm class
 class NeedlemanWunsch(StringAlignment):
     # Initialize the class.
@@ -488,6 +490,7 @@ class NeedlemanWunsch(StringAlignment):
         return ret
 
 
+# # # # # # # # # #
 # Hirschberg algorithm (linear space algorithm).
 class Hirschberg(NeedlemanWunsch):
 
@@ -745,6 +748,7 @@ class Hirschberg(NeedlemanWunsch):
         return mid2
 
 
+# # # # # # # # # #
 # Smith-Waterman algorithm (local alignment).
 class SmithWaterman(NeedlemanWunsch):
 
@@ -954,6 +958,7 @@ class SmithWaterman(NeedlemanWunsch):
         return ret
 
 
+# # # # # # # # # #
 # Dynamic time warping (DTW) class.
 class DTW:
 
@@ -1065,6 +1070,7 @@ class DTW:
         return alignment
 
 
+# # # # # # # # # #
 # Longest common subsequence (LCSubsequenceuence) class
 class LongestCommonSubsequence(StringAlignment):
     # Initialize the class
@@ -1202,6 +1208,7 @@ class LongestCommonSubsequence(StringAlignment):
         return dist[n, m], candidates
 
 
+# # # # # # # # # #
 # Longest common substring (LCSubstring) class
 class LongestCommonSubstring(LongestCommonSubsequence):
     # Initialize the class
